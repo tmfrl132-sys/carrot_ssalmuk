@@ -1,0 +1,486 @@
+<title>카드이벤트 트래커</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a personal money tool, dense and exact
+   IDEA a card-company statement ledger: each event is a line item moving through stamped stages, its fine print kept on file
+   PICTURE the event board: rows with a spend meter toward the target and an 8-step stage track
+   COLOUR stone ground, black ink, white panels, brick for deadlines and risk; night #171513
+   TYPE Schibsted Grotesk 700 for figures + Noto Sans KR for Korean text
+   LAYOUT Tab S11 landscape 1280x800: rail | board | detail panel in one screen; portrait stacks board over detail */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#141414,#efebe6);--mute:light-dark(#5f5a55,#a8a19a);--line:light-dark(#d4cfc8,#3a3530);--brick:light-dark(#c8371e,#ff6b4f);--brickbg:light-dark(#f8e3de,#3a1f18);--ok:light-dark(#1d6b45,#5fd49a);--okbg:light-dark(#dff0e6,#16301f);--soft:light-dark(#f2efea,#2a2622);--mark:light-dark(#fff0b8,#4a3d12)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Noto Sans KR","Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+.num{font-family:"Schibsted Grotesk","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+.app{height:100%;display:grid;grid-template-columns:84px minmax(0,1fr) 440px;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.rail{background:var(--ink);color:var(--bg);display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 0 calc(18px + env(safe-area-inset-bottom,0px))}
+.logo{font:700 22px "Schibsted Grotesk";margin-bottom:14px}
+.rail button{width:68px;min-height:64px;border:0;border-radius:12px;background:transparent;color:inherit;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;opacity:.62}
+.rail button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8}
+.rail button[aria-current=true]{opacity:1;background:color-mix(in srgb,var(--bg) 16%,transparent)}
+.rail .sp{flex:1}
+.sync{font-size:11px;opacity:.7;text-align:center;padding:0 4px}
+main{display:flex;flex-direction:column;padding:20px 22px 16px;overflow:hidden}
+.scrollmain{overflow-y:auto}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{font:700 34px/1.05 "Schibsted Grotesk","Noto Sans KR";letter-spacing:-.02em;margin:0}
+.sub{color:var(--mute);font-size:13px;margin-top:4px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:16px 0 12px}
+.stat{background:var(--panel);padding:12px 14px}
+.stat b{display:block;font:700 26px/1.1 "Schibsted Grotesk";letter-spacing:-.02em;white-space:nowrap}
+.stat span{font-size:13px;color:var(--mute)}
+.stat.warn b{color:var(--brick)}
+.alerts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.alert{border:0;background:var(--brickbg);color:var(--brick);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:500;cursor:pointer;min-height:36px}
+.alert.ok{background:var(--okbg);color:var(--ok)}
+.tabs{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:6px 16px;min-height:40px;cursor:pointer;font-size:14px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.board{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-bottom:8px}
+.row{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 96px;gap:6px 18px;align-items:center;cursor:pointer;text-align:left;width:100%}
+.row[aria-selected=true]{border-color:var(--ink);box-shadow:inset 3px 0 0 var(--ink)}
+.row .t{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .m{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.chip{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.chip.red{background:var(--brickbg);color:var(--brick)}
+.chip.ok{background:var(--okbg);color:var(--ok)}
+.meter{height:10px;background:var(--soft);border-radius:5px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ink);border-radius:5px}
+.meter.done i{background:var(--ok)}
+.mtxt{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:4px}
+.track{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;grid-column:1/3}
+.track i{height:4px;border-radius:2px;background:var(--line)}
+.track i.on{background:var(--ink)}
+.track i.now{background:var(--brick)}
+.amt{text-align:right}
+.amt b{font:700 20px "Schibsted Grotesk";white-space:nowrap}
+.dd{font-size:13px;color:var(--mute);white-space:nowrap}
+.dd.red{color:var(--brick);font-weight:700}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:20px 22px calc(20px + env(safe-area-inset-bottom,0px))}
+aside h2{font:700 24px/1.15 "Schibsted Grotesk","Noto Sans KR";margin:4px 0 2px;letter-spacing:-.02em}
+.big{font:700 40px/1 "Schibsted Grotesk";letter-spacing:-.03em;margin:12px 0 4px}
+.steps{list-style:none;margin:16px 0;padding:0;border-left:2px solid var(--line)}
+.steps li{position:relative;padding:0 0 12px 18px;font-size:14px}
+.steps li::before{content:"";position:absolute;left:-7px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--panel);border:2px solid var(--line)}
+.steps li.on::before{background:var(--ink);border-color:var(--ink)}
+.steps li.now::before{background:var(--brick);border-color:var(--brick)}
+.steps li.now{font-weight:700}
+.steps small{display:block;color:var(--mute);font-size:12px;font-weight:400}
+.box{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+.box h3{font-size:14px;margin:0 0 8px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
+.kv dt{color:var(--mute)}
+.kv dd{margin:0;text-align:right}
+.inrow{display:flex;gap:8px}
+input,select,textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--panel);font-size:16px;width:100%}
+textarea{min-height:180px;resize:vertical;line-height:1.5}
+.btn{min-height:44px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);padding:0 16px;font-weight:700;cursor:pointer;white-space:nowrap}
+.btn[disabled]{opacity:.35;cursor:default}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.red{background:transparent;color:var(--brick);border-color:var(--brick)}
+.btn:active{transform:translateY(1px)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.risk{background:var(--brickbg);color:var(--brick);border-radius:12px;padding:12px 14px;font-size:14px;margin:12px 0}
+.risk b{display:block;margin-bottom:4px}
+.risk p{margin:4px 0}
+.cv{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.cv:last-child{border-bottom:0}
+.cv input{width:22px;min-height:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--ink)}
+.cv .st{flex:none;font-size:12px;color:var(--mute);width:34px}
+.cv.high{color:var(--brick)}
+.gate{border:2px solid var(--ink);border-radius:12px;padding:14px;margin:12px 0}
+.gate h3{margin:0 0 4px;font-size:16px}
+.src{white-space:pre-wrap;font-size:14px;line-height:1.65;max-height:420px;overflow-y:auto;background:var(--soft);border-radius:10px;padding:12px 14px}
+.src mark{background:var(--mark);color:inherit;border-radius:3px}
+.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.shots img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.quiz button.opt{display:block;width:100%;text-align:left;min-height:48px;margin:6px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:10px 14px;cursor:pointer}
+.quiz button.opt.right{border-color:var(--ok);background:var(--okbg)}
+.quiz button.opt.wrong{border-color:var(--brick);background:var(--brickbg)}
+.quote{font-size:13px;color:var(--mute);border-left:3px solid var(--line);padding-left:10px;margin:8px 0}
+.dtabs{display:flex;border-bottom:1px solid var(--line);margin:14px 0 4px}
+.dtabs button{flex:1;border:0;background:transparent;min-height:44px;cursor:pointer;font-size:14px;border-bottom:3px solid transparent;color:var(--mute)}
+.dtabs button[aria-pressed=true]{border-color:var(--ink);color:var(--ink);font-weight:700}
+table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:12px;overflow:hidden}
+th,td{padding:12px 14px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+th{font-size:13px;color:var(--mute);font-weight:500}
+td input{min-height:40px;font-size:15px;max-width:170px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:14px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.form .full{grid-column:1/-1}
+.form h3{grid-column:1/-1;margin:4px 0 0;font-size:15px;color:var(--ink)}
+.note{font-size:12px;color:var(--mute);margin-top:8px}
+.msg{font-size:14px;padding:10px 12px;border-radius:10px;background:var(--soft);margin-top:10px}
+.msg.err{background:var(--brickbg);color:var(--brick)}
+.empty{color:var(--mute);padding:40px 0;text-align:center}
+a{color:inherit}
+@media(max-width:1000px){.app{grid-template-columns:72px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;height:auto;min-height:100%}aside{grid-column:2;border-left:0;border-top:1px solid var(--line)}main{overflow:visible}.board{overflow:visible}}
+@media(max-width:600px){.app{grid-template-columns:minmax(0,1fr)}.rail{flex-direction:row;justify-content:center;padding:6px 8px}.rail .logo,.rail .sp,.sync{display:none}.rail button{min-height:52px}aside{grid-column:1}main{padding:16px max(5vw,16px)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.row{grid-template-columns:minmax(0,1fr) 84px}.row .mcol{grid-column:1/-1}.form{grid-template-columns:minmax(0,1fr)}h1{font-size:28px}}
+</style>
+
+<div class="app">
+  <nav class="rail" aria-label="메뉴">
+    <div class="logo">쌀</div>
+    <button data-view="board" aria-current="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h8"/></svg>이벤트</button>
+    <button data-view="issuers"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>카드사</button>
+    <button data-view="add"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>링크 등록</button>
+    <div class="sp"></div>
+    <div class="sync" id="sync">불러오는 중</div>
+  </nav>
+  <main id="main"></main>
+  <aside id="detail" aria-live="polite"></aside>
+</div>
+
+<script>
+{
+const STAGES=['관심','응모','발급','실적 진행','실적 달성','지급 대기','지급 완료','유지 종료'];
+const CSTAGES=['자격','응모','발급','실적','지급','유지'];
+const GATE={1:['자격','응모'],2:['발급'],3:['실적'],5:['지급'],6:['유지']};
+const ISSUERS=['현대카드','KB국민카드','신한카드','삼성카드','롯데카드','하나카드','우리카드','NH농협카드','BC카드','IBK기업은행'];
+const TYPES=['신규발급','연회비 캐시백','휴면 이용유도','제휴처 전용','경품 응모'];
+const DAY=864e5;
+const today=new Date();today.setHours(0,0,0,0);
+const iso=d=>{const z=new Date(d);return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>/^https:\/\//i.test(String(u||''))?String(u):'';
+const won=n=>(+n||0).toLocaleString('ko-KR')+'원';
+const man=n=>((+n||0)/10000).toLocaleString('ko-KR',{maximumFractionDigits:1})+'만';
+const dd=s=>s?Math.round((new Date(s+'T00:00:00')-today)/DAY):null;
+const md=s=>{if(!s)return'—';const d=new Date(s+'T00:00:00');return isNaN(d)?'—':(d.getMonth()+1)+'/'+d.getDate()};
+const ddTxt=n=>n==null?'':n===0?'D-day':n>0?'D-'+n:'D+'+(-n);
+const addMonths=(s,m)=>{const d=new Date(s+'T00:00:00');d.setMonth(d.getMonth()+m);return iso(d)};
+const eligible=i=>{const base=[i.lastUse,i.closed].filter(Boolean).sort().pop();return base?addMonths(base,6):null};
+
+/* ---------- storage: db when the viewer serves it, else this browser ---------- */
+const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
+let db=null,assets=null,sample=null,imgOK=false;
+let st={events:[],issuers:ISSUERS.map(name=>({name,lastUse:'',closed:''}))},loaded=false;
+const LKEY='cardev-v2';
+try{const l=JSON.parse(localStorage.getItem(LKEY));if(l?.events)st=l}catch(e){}
+const localSave=()=>{try{localStorage.setItem(LKEY,JSON.stringify(st))}catch(e){}};
+const clean=e=>{const o={...e};delete o.id;delete o._confirm;return o};
+async function saveEvent(e){
+ if(db){try{await db.collection('events').doc(e.id).set(clean(e))}catch(err){flash('저장 실패: '+(err.code||'오류'),true)}}
+ else{localSave();render()}
+}
+async function removeEvent(e){
+ st.events=st.events.filter(x=>x!==e);
+ if(db){try{await db.collection('events').doc(e.id).delete()}catch(err){flash('삭제 실패',true)}}else{localSave();render()}
+}
+async function saveIssuers(){
+ if(db){try{await db.doc('meta/issuers').set({list:st.issuers})}catch(err){flash('저장 실패',true)}}else localSave();
+}
+const newId=()=>db?db.collection('events').doc().id:'e'+Date.now().toString(36);
+const setSync=t=>{$('#sync').textContent=t};
+
+/* ---------- UI state ---------- */
+let view='board',filter='진행중',sel=null,dtab='진행',gateOpen=false,quiz=null,draft=null,busy=false,toast=null;
+const byStage=e=>(filter==='전체')||(filter==='진행중'&&e.stage<=4)||(filter==='지급 대기'&&e.stage===5)||(filter==='완료'&&e.stage>=6);
+const learned=e=>e.quiz?.length?!!e.quizPassed:(e.caveats||[]).every(c=>c.ack);
+const highs=e=>(e.caveats||[]).filter(c=>c.risk==='high');
+function flash(t,err){toast={t,err};render();setTimeout(()=>{toast=null;render()},4000)}
+function nextDeadline(e){
+ if(e.stage<=1)return{label:'신청 마감',d:dd(e.eventEnd||e.spendEnd)};
+ if(e.stage<=3)return{label:'실적 마감',d:dd(e.spendEnd)};
+ if(e.stage<=5)return{label:'지급 예정',d:dd(e.payout)};
+ return{label:'해지 가능',d:dd(e.keepUntil)};
+}
+function alerts(){
+ const a=[];
+ st.events.forEach(e=>{
+  const s=dd(e.spendEnd),p=dd(e.payout),k=dd(e.keepUntil);
+  if(e.stage===3&&s!=null&&s<=7&&s>=0)a.push({id:e.id,t:`${e.issuer} 실적 마감 ${ddTxt(s)} · ${man(Math.max(0,e.target-e.spent))}원 남음`});
+  if(e.stage===5&&p!=null&&p<0)a.push({id:e.id,t:`${e.issuer} 지급 예정일 ${-p}일 지남`});
+  if(e.stage===6&&k!=null&&k<=14&&k>=0)a.push({id:e.id,t:`${e.issuer} 해지 가능까지 ${ddTxt(k)}`,ok:true});
+  if(e.stage<=3&&!learned(e))a.push({id:e.id,t:`${e.issuer} ${e.card} 주의사항 숙지 전`});
+ });
+ return a;
+}
+
+/* ---------- board ---------- */
+function renderBoard(){
+ const ev=st.events.filter(byStage);
+ const act=st.events.filter(e=>e.stage<6);
+ const expected=act.reduce((s,e)=>s+(+e.reward||0),0);
+ const due7=act.filter(e=>{const n=nextDeadline(e).d;return n!=null&&n>=0&&n<=7}).length;
+ const waiting=st.events.filter(e=>e.stage===5).reduce((s,e)=>s+(+e.reward||0),0);
+ const got=st.events.filter(e=>e.stage>=6).reduce((s,e)=>s+(+e.reward||0),0);
+ const al=alerts();
+ $('#main').className='';
+ $('#main').innerHTML=`
+ <div class="head"><div><h1>카드이벤트 트래커</h1><div class="sub">${today.getFullYear()}년 ${today.getMonth()+1}월 ${today.getDate()}일 기준</div></div>
+ <button class="btn" data-go="add">+ 링크로 등록</button></div>
+ <div class="stats">
+  <div class="stat"><b class="num">${act.length}건</b><span>진행 중</span></div>
+  <div class="stat"><b class="num">${man(expected)}원</b><span>받을 예정 합계</span></div>
+  <div class="stat warn"><b class="num">${due7}건</b><span>7일 안에 마감</span></div>
+  <div class="stat"><b class="num">${man(got)}원</b><span>받은 금액 · 대기 ${man(waiting)}원</span></div>
+ </div>
+ ${al.length?`<div class="alerts">${al.map(x=>`<button class="alert${x.ok?' ok':''}" data-id="${esc(x.id)}">${esc(x.t)}</button>`).join('')}</div>`:''}
+ <div class="tabs">${['진행중','지급 대기','완료','전체'].map(f=>`<button data-f="${f}" aria-pressed="${f===filter}">${f}</button>`).join('')}</div>
+ <div class="board">${ev.length?ev.map(rowHtml).join(''):`<div class="empty">${loaded?'아직 등록된 이벤트가 없어. 이벤트 링크와 원문을 넣어서 시작해.':'불러오는 중…'}</div>`}</div>`;
+}
+function rowHtml(e){
+ const pct=Math.min(100,e.target?e.spent/e.target*100:0),nd=nextDeadline(e),red=nd.d!=null&&nd.d<=7&&e.stage<6;
+ return `<button class="row" data-id="${esc(e.id)}" aria-selected="${e.id===sel}">
+  <div><div class="t">${esc(e.issuer)} ${esc(e.card)}</div><div class="m">${esc(e.type)} · ${esc(e.channel)} · ${esc(STAGES[e.stage])}</div>
+  <div class="chips">${learned(e)?'<span class="chip ok">숙지 완료</span>':'<span class="chip red">숙지 전</span>'}${highs(e).length?`<span class="chip red">고위험 ${highs(e).length}</span>`:''}${e.sourceText||e.shots?.length?'<span class="chip">원문 보관</span>':''}${e.sample?'<span class="chip">예시</span>':''}</div></div>
+  <div class="mcol"><div class="meter${pct>=100?' done':''}"><i style="width:${pct}%"></i></div><div class="mtxt num"><span>${man(e.spent)} / ${man(e.target)}원</span><span>${Math.round(pct)}%</span></div></div>
+  <div class="amt"><b class="num">${man(e.reward)}</b><div class="dd${red?' red':''}">${nd.label} ${ddTxt(nd.d)}</div></div>
+  <div class="track">${STAGES.map((s,i)=>`<i class="${i<e.stage?'on':i===e.stage?'now':''}"></i>`).join('')}</div>
+ </button>`;
+}
+
+/* ---------- detail ---------- */
+function renderDetail(){
+ const e=st.events.find(x=>x.id===sel);
+ if(!e){$('#detail').innerHTML='<div class="empty">왼쪽에서 이벤트를 골라</div>';return}
+ const hi=highs(e);
+ $('#detail').innerHTML=`
+ <div class="sub">${esc(e.type)} · ${esc(e.channel)}</div>
+ <h2>${esc(e.issuer)} ${esc(e.card)}</h2>
+ <div class="big num">${won(e.reward)}</div>
+ <div class="sub">${e.stage>=6?'받음':'받을 예정'} · 실적 ${won(e.target)} 이상${e.pay?', '+esc(e.pay)+'로 결제':''}</div>
+ ${hi.length?`<div class="risk"><b>놓치면 돈 잃는 조건</b>${hi.map(c=>`<p>${esc(c.text)}</p>`).join('')}</div>`:''}
+ <div class="dtabs">${['진행','주의사항','원문'].map(t=>`<button data-dt="${t}" aria-pressed="${t===dtab}">${t}${t==='주의사항'&&!learned(e)?' ●':''}</button>`).join('')}</div>
+ <div id="dbody">${dtab==='진행'?progressHtml(e):dtab==='주의사항'?caveatHtml(e):sourceHtml(e)}</div>`;
+}
+function progressHtml(e){
+ const left=Math.max(0,e.target-e.spent),sd=dd(e.spendEnd);
+ const dates=[e.registered,e.applied,e.issued,e.spendEnd,'',e.payout,e.payout,e.keepUntil];
+ const need=GATE[e.stage+1]||[];
+ const gc=(e.caveats||[]).filter(c=>need.includes(c.stage));
+ return `${e.stage<=3?`<div class="box"><h3>실적 입력 <span class="sub">남은 금액 ${won(left)}${sd!=null?' · 마감 '+md(e.spendEnd)+' ('+ddTxt(sd)+')':''}</span></h3>
+  <div class="meter${left===0?' done':''}"><i style="width:${Math.min(100,e.target?e.spent/e.target*100:0)}%"></i></div>
+  <form id="spendf" class="inrow" style="margin-top:10px"><input id="spend" type="number" inputmode="numeric" placeholder="결제 금액" aria-label="결제 금액"><button class="btn">더하기</button></form>
+  ${sd!=null&&left>0&&sd>0?`<div class="note">하루 평균 ${won(Math.ceil(left/sd))} 쓰면 맞출 수 있어${e.pay?' · '+esc(e.pay)+'로만 결제':''}</div>`:''}</div>`:''}
+ ${gateOpen&&e.stage<7?`<div class="gate"><h3>${esc(STAGES[e.stage+1])}(으)로 넘어가기 전에</h3><div class="sub">이 단계에서 지켜야 할 조건이야. 하나씩 확인해야 넘어가.</div>
+  ${gc.length?gc.map(c=>`<label class="cv${c.risk==='high'?' high':''}"><input type="checkbox" data-gate="${esc(c.cid)}" ${c.gateOk?'checked':''}><span>${esc(c.text)}</span></label>`).join(''):'<div class="note">이 단계에 해당하는 주의사항은 없어.</div>'}
+  <div class="acts"><button class="btn" id="gonext" ${gc.every(c=>c.gateOk)?'':'disabled'}>확인했고 넘어갈게</button><button class="btn ghost" id="gatex">닫기</button></div></div>`:''}
+ <ol class="steps">${STAGES.map((s,i)=>`<li class="${i<e.stage?'on':i===e.stage?'now':''}">${s}${dates[i]&&i<=e.stage+1?`<small>${i===3?'마감 ':i<=e.stage?'':'예정 '}${md(dates[i])}</small>`:''}</li>`).join('')}</ol>
+ <div class="acts">
+  <button class="btn" id="next" ${e.stage>=7?'disabled':''}>${e.stage>=7?'종료됨':'다음: '+STAGES[e.stage+1]}</button>
+  <button class="btn ghost" id="prev" ${e.stage<=0?'disabled':''}>한 단계 되돌리기</button>
+ </div>
+ <div class="box"><h3>조건·일정</h3><dl class="kv">
+  <dt>행사 기간</dt><dd class="num">${md(e.eventStart)} ~ ${md(e.eventEnd)}</dd>
+  <dt>응모일</dt><dd class="num">${md(e.applied)}</dd>
+  <dt>발급완료일</dt><dd class="num">${md(e.issued)}</dd>
+  <dt>실적 마감</dt><dd class="num">${md(e.spendEnd)}</dd>
+  <dt>지급 예정</dt><dd class="num">${md(e.payout)}</dd>
+  <dt>해지 가능일</dt><dd class="num">${md(e.keepUntil)}</dd>
+  <dt>지정 결제수단</dt><dd>${esc(e.pay||'제한 없음')}</dd>
+ </dl></div>
+ <button class="btn red" id="del" style="width:100%">${e._confirm?'한 번 더 누르면 삭제':'이벤트 삭제'}</button>`;
+}
+function caveatHtml(e){
+ const cv=e.caveats||[];
+ let qz='';
+ if(e.quiz?.length){
+  if(quiz&&quiz.id===e.id){
+   const q=e.quiz[quiz.i];
+   if(!q){const all=quiz.right===e.quiz.length;qz=`<div class="box quiz"><h3>${all?'전부 맞혔어. 숙지 완료!':`${e.quiz.length}문제 중 ${quiz.right}개 맞혔어`}</h3>${all?'':'<div class="note">전부 맞혀야 숙지 완료로 바뀌어.</div><button class="btn" id="qstart" style="margin-top:8px">다시 풀기</button>'}</div>`}
+   else qz=`<div class="box quiz"><div class="sub">숙지 테스트 ${quiz.i+1} / ${e.quiz.length}</div><h3 style="font-size:16px;margin-top:6px">${esc(q.q)}</h3>
+    ${q.options.map((o,k)=>`<button class="opt${quiz.pick!=null?(k===q.answer?' right':k===quiz.pick?' wrong':''):''}" data-opt="${k}" ${quiz.pick!=null?'disabled':''}>${esc(o)}</button>`).join('')}
+    ${quiz.pick!=null?`<div class="quote">원문: ${esc(q.quote||'')}</div><button class="btn" id="qnext">${quiz.i+1<e.quiz.length?'다음 문제':'결과 보기'}</button>`:''}</div>`;
+  }else qz=`<div class="box"><h3>숙지 테스트 ${e.quizPassed?'<span class="chip ok">통과</span>':'<span class="chip red">미통과</span>'}</h3><div class="note">원문에서 뽑은 ${e.quiz.length}문제. 전부 맞혀야 숙지 완료야.</div><button class="btn" id="qstart" style="margin-top:8px">${e.quizPassed?'다시 풀어보기':'테스트 시작'}</button></div>`;
+ }
+ return `${qz}<div class="box"><h3>주의사항 ${cv.length}개 <span class="sub">읽고 체크</span></h3>
+ ${cv.length?CSTAGES.map(s=>cv.filter(c=>c.stage===s).map(c=>`<label class="cv${c.risk==='high'?' high':''}"><input type="checkbox" data-ack="${esc(c.cid)}" ${c.ack?'checked':''}><span class="st">${s}</span><span>${esc(c.text)}${c.quote&&c.quote!==c.text?`<span class="quote" style="display:block">원문: ${esc(c.quote)}</span>`:''}</span></label>`).join('')).join(''):'<div class="note">추출된 주의사항이 없어. 원문 탭에서 다시 분석할 수 있어.</div>'}
+ </div>`;
+}
+function sourceHtml(e){
+ const url=safeUrl(e.url);
+ let txt=esc(e.sourceText||'');
+ (e.caveats||[]).forEach(c=>{const q=esc(c.quote||'').trim();if(q.length>=8&&txt.includes(q))txt=txt.split(q).join('<mark>'+q+'</mark>')});
+ return `<div class="box"><h3>이벤트 링크</h3>${url?`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a>`:'<span class="sub">링크 없음</span>'}
+ <div class="note">등록 ${md(e.registered)} · 행사가 끝나면 원문 페이지가 내려가는 경우가 많아서 아래 사본을 보관해.</div></div>
+ ${e.shots?.length?`<div class="box"><h3>스크린샷 ${e.shots.length}장</h3><div class="shots">${e.shots.map(id=>`<a href="/_blob/${encodeURIComponent(id)}" target="_blank"><img src="/_blob/${encodeURIComponent(id)}" alt="원문 스크린샷"></a>`).join('')}</div></div>`:''}
+ <div class="box"><h3>원문 사본 <span class="sub">노란색 = 주의사항으로 뽑힌 문장</span></h3>${e.sourceText?`<div class="src">${txt}</div>`:'<div class="note">저장된 텍스트가 없어.</div>'}
+ ${e.sourceText&&sample?`<button class="btn ghost" id="reparse" style="margin-top:10px">${busy?'다시 분석 중…':'원문 다시 분석해서 주의사항·문제 새로 만들기'}</button>`:''}</div>`;
+}
+
+/* ---------- register from link ---------- */
+function renderAdd(){
+ const d=draft||{};
+ $('#main').className='scrollmain';
+ $('#main').innerHTML=`<div class="head"><div><h1>링크로 이벤트 등록</h1><div class="sub">1) 링크 2) 원문 붙여넣기·스크린샷 3) 분석 4) 확인하고 저장</div></div></div>
+ <form id="srcf" class="form">
+  <label class="full">이벤트 링크 (https)<input id="f-url" type="url" placeholder="https://www.shinhancard.com/..." value="${esc(d.url||'')}"></label>
+  <label class="full">원문 붙여넣기 <span>이벤트 페이지에서 전체 선택 → 복사 → 여기 붙여넣기. 유의사항까지 다 들어가야 정확해.</span><textarea id="f-src" placeholder="행사기간, 행사대상, 유의사항…">${esc(d.sourceText||'')}</textarea></label>
+  <label class="full">스크린샷 (선택, 여러 장)<input id="f-shots" type="file" accept="image/*" multiple></label>
+  <div class="full" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn ghost" data-go="board">취소</button><button class="btn" ${busy?'disabled':''}>${busy?'분석 중…':sample?'Claude로 분석':'원문에서 조건 추출'}</button></div>
+  ${toast&&view==='add'?`<div class="full msg${toast.err?' err':''}">${esc(toast.t)}</div>`:''}
+ </form>
+ ${d.parsed?reviewHtml(d):''}`;
+ $('#detail').innerHTML=`<h2>등록 순서</h2><ol class="steps">
+  <li>이벤트 페이지에서 <b>전체 선택 → 복사</b><small>유의사항 펼침 버튼이 있으면 먼저 펼쳐</small></li>
+  <li>여기에 링크와 함께 붙여넣기<small>복사가 막힌 페이지는 스크린샷</small></li>
+  <li>${sample?'Claude가 조건·주의사항·숙지 문제를 뽑아':'키워드로 주의사항 문장을 뽑아'}<small>${sample?'각 항목에 원문 근거 문장이 붙어':'금액·날짜는 직접 확인해서 채워'}</small></li>
+  <li>값을 원문과 대조하고 저장<small>원문 사본은 이벤트에 같이 보관돼</small></li></ol>
+ <div class="note">이 페이지는 보안상 다른 사이트를 직접 열 수 없어서 원문을 붙여넣는 방식이야.${sample?'':' 지금 화면에선 Claude 분석을 쓸 수 없어 키워드 추출만 돼.'}</div>`;
+}
+function reviewHtml(d){
+ const p=d.parsed;
+ const f=(id,label,val,type='text')=>`<label>${label}<input id="r-${id}" type="${type}" ${type==='number'?'inputmode="numeric"':''} value="${esc(val??'')}">${p.quotes?.[id]?`<span class="quote">원문: ${esc(p.quotes[id])}</span>`:''}</label>`;
+ return `<form id="revf" class="form">
+  <h3>분석 결과 확인 <span class="sub">${d.how}</span></h3>
+  <label>카드사<select id="r-issuer">${[...new Set([p.issuer,...st.issuers.map(i=>i.name)].filter(Boolean))].map(n=>`<option ${n===p.issuer?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
+  ${f('card','카드 이름',p.card)}
+  <label>유형<select id="r-type">${TYPES.map(t=>`<option ${t===p.type?'selected':''}>${t}</option>`).join('')}</select></label>
+  ${f('channel','경유 채널',p.channel)}
+  ${f('reward','캐시백 금액(원)',p.reward,'number')}
+  ${f('target','목표 실적(원)',p.target,'number')}
+  ${f('pay','지정 결제수단',p.pay)}
+  ${f('eventStart','행사 시작',p.eventStart,'date')}
+  ${f('eventEnd','행사 종료',p.eventEnd,'date')}
+  ${f('spendEnd','실적 마감일',p.spendEnd,'date')}
+  ${f('payout','지급 예정일',p.payout,'date')}
+  ${f('keepUntil','해지 가능일(유지 의무 끝)',p.keepUntil,'date')}
+  <div class="full"><b style="font-size:14px">주의사항 ${p.caveats.length}개</b>${p.quiz?.length?` · 숙지 문제 ${p.quiz.length}개`:''}
+   ${p.caveats.map(c=>`<div class="cv${c.risk==='high'?' high':''}"><span class="st">${esc(c.stage)}</span><span>${esc(c.text)}</span></div>`).join('')}</div>
+  <div class="full" style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn ghost" id="redo">버리기</button><button class="btn">저장</button></div>
+ </form>`;
+}
+const PROMPT=(text,hasImg)=>`너는 한국 신용카드 이벤트 약관을 정리하는 도우미야. 아래 ${text?'원문':''}${text&&hasImg?'과 ':''}${hasImg?'첨부한 이벤트 페이지 스크린샷':''}만 근거로 JSON 하나만 답해. 원문에 없는 값은 null로 두고 절대 추측하지 마. 오늘 날짜는 ${iso(today)}이고, 연도가 빠진 날짜는 원문 맥락으로 판단하되 불확실하면 null.
+형식:
+{"issuer":"카드사명(예: 신한카드)","card":"카드 상품명(여러 개면 대표 이름 또는 '대상 카드')","type":"${TYPES.join('|')}","channel":"응모·발급 경로(예: 카카오페이, 카드사 앱)","reward":숫자(원, 최대 캐시백),"target":숫자(원, 필요한 이용금액),"pay":"지정 결제수단 또는 null","eventStart":"YYYY-MM-DD","eventEnd":"YYYY-MM-DD","spendEnd":"YYYY-MM-DD 실적 마감","payout":"YYYY-MM-DD 지급 예정(월만 있으면 그 달 1일)","keepUntil":"YYYY-MM-DD 해지해도 되는 날(원문에 유지기간 있을 때만)",
+"quotes":{"reward":"근거 원문 문장","target":"…","pay":"…","spendEnd":"…","payout":"…"},
+"caveats":[{"text":"한 문장 요약(반말 아님, 짧게)","stage":"자격|응모|발급|실적|지급|유지","risk":"high|normal","quote":"원문에서 그대로 복사한 문장"}],
+"quiz":[{"q":"질문","options":["보기1","보기2","보기3","보기4"],"answer":정답 인덱스0~3,"quote":"근거 원문 문장"}]}
+규칙: caveats는 혜택을 못 받거나 돈을 잃을 수 있는 조건을 빠짐없이 6~15개. risk=high는 환수·현금청구·지급 전 해지 제외·리볼빙/카드론 동의·연회비 미환급처럼 금전 손실이 직접 생기는 것. quiz는 가장 놓치기 쉬운 조건으로 3~5문제, 오답 보기는 그럴듯하게.
+${text?'\n원문:\n'+text.slice(0,60000):''}`;
+function localParse(text){
+ const parts=text.replace(/\r/g,'').split(/\n|※|(?<=니다\.)\s+|(?<=요\.)\s+/).map(s=>s.replace(/^[\s\-•·*]+/,'').trim()).filter(s=>s.length>=8&&s.length<=220);
+ const kw=[['유지',/(해지|환수|청구|탈회 시|유지)/],['지급',/(지급|제공 ?일정|캐시백 ?일)/],['자격',/(직전|이력|최초|신규 회원|대상에서 제외|탈회 후)/],['응모',/(응모|동의)/],['발급',/(발급|ARS|가족카드|교체|분실)/],['실적',/(이용|결제|실적|합산|제외)/]];
+ const risky=/(제외|불가|해지|환수|청구|취소|지급되지|동의|유지|이력)/;
+ const seen=new Set();
+ const caveats=parts.filter(l=>risky.test(l)).filter(l=>!seen.has(l)&&seen.add(l)).slice(0,15).map(l=>({text:l,stage:(kw.find(([,r])=>r.test(l))||['실적'])[0],risk:/(환수|청구|지급되지|리볼빙|카드론|해지)/.test(l)?'high':'normal',quote:l}));
+ const ds=[...text.matchAll(/(20\d\d)\s*[.\-년]\s*(\d{1,2})\s*[.\-월]\s*(\d{1,2})/g)].map(m=>`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`);
+ const iss=ISSUERS.find(n=>text.includes(n.replace('카드','')))||'';
+ return {issuer:iss,card:'',type:/연회비/.test(text)?'연회비 캐시백':'신규발급',channel:'',reward:null,target:null,pay:(text.match(/(SOL페이|슈퍼SOL|카카오페이|네이버페이|토스페이|삼성페이|KB Pay|페이코)/)||[])[0]||'',eventStart:ds[0]||'',eventEnd:ds[1]||'',spendEnd:'',payout:'',keepUntil:'',quotes:{},caveats,quiz:[]};
+}
+const normParsed=p=>{
+ p=p&&typeof p==='object'?p:{};
+ const D=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||''))?String(s):'';
+ const S=s=>s==null?'':String(s).slice(0,300);
+ return {issuer:S(p.issuer),card:S(p.card),type:TYPES.includes(p.type)?p.type:'신규발급',channel:S(p.channel),reward:+p.reward||'',target:+p.target||'',pay:S(p.pay),eventStart:D(p.eventStart),eventEnd:D(p.eventEnd),spendEnd:D(p.spendEnd),payout:D(p.payout),keepUntil:D(p.keepUntil),
+  quotes:Object.fromEntries(Object.entries(p.quotes&&typeof p.quotes==='object'?p.quotes:{}).map(([k,v])=>[k,S(v)])),
+  caveats:(Array.isArray(p.caveats)?p.caveats:[]).slice(0,20).map((c,i)=>({cid:'c'+i,text:S(c.text),stage:CSTAGES.includes(c.stage)?c.stage:'실적',risk:c.risk==='high'?'high':'normal',quote:S(c.quote),ack:false})).filter(c=>c.text),
+  quiz:(Array.isArray(p.quiz)?p.quiz:[]).slice(0,6).filter(q=>Array.isArray(q.options)&&q.options.length>=2&&Number.isInteger(q.answer)&&q.answer<q.options.length).map(q=>({q:S(q.q),options:q.options.slice(0,5).map(S),answer:q.answer,quote:S(q.quote)}))};
+};
+async function analyze(){
+ const url=$('#f-url').value.trim(),text=$('#f-src').value.trim(),files=[...($('#f-shots').files||[])];
+ if(url&&!safeUrl(url)){flash('링크는 https로 시작해야 해',true);return}
+ if(!text&&!files.length){flash('원문을 붙여넣거나 스크린샷을 골라줘',true);return}
+ draft={url,sourceText:text.slice(0,100000),files};busy=true;render();
+ try{
+  if(sample){
+   const imgs=imgOK?files.slice(0,imgOK.maxCount||5):[];
+   if(files.length&&!imgs.length&&!text){throw{code:'no_images'}}
+   const p=await sample.json(PROMPT(text,imgs.length>0),{modelTier:'default',images:imgs.length?imgs:undefined,cache:false});
+   draft.parsed=normParsed(p);draft.how='Claude 분석 · 원문 근거와 대조해서 고쳐';
+  }else{draft.parsed=normParsed(localParse(text));draft.how='키워드 추출 · 금액과 날짜는 직접 채워';}
+ }catch(err){
+  const c=err?.code;
+  if(c==='not_granted'){sample=null;draft.parsed=normParsed(localParse(text));draft.how='Claude 사용을 허용하지 않아서 키워드 추출로 대신했어'}
+  else{busy=false;flash(c==='no_images'?'이 화면에선 스크린샷 분석이 안 돼. 원문 텍스트를 붙여넣어줘':c==='rate_limited'?'요청이 많아. 잠시 뒤 다시 눌러줘':c==='invalid_json'?'분석 결과를 읽지 못했어. 다시 눌러줘':'분석 실패 ('+(c||'오류')+')',true);return}
+ }
+ busy=false;render();
+}
+async function saveDraft(){
+ const d=draft,p=d.parsed,g=id=>$('#r-'+id).value.trim();
+ const shots=[];
+ if(assets&&d.files?.length){for(const f of d.files.slice(0,6)){try{const r=await assets.upload(f);shots.push(r.id)}catch(err){flash('스크린샷 일부 저장 실패',true)}}}
+ const e={id:newId(),issuer:g('issuer'),card:g('card')||'대상 카드',type:g('type'),channel:g('channel')||'카드사 앱',reward:+g('reward')||0,target:+g('target')||0,spent:0,pay:g('pay'),stage:0,
+  eventStart:g('eventStart'),eventEnd:g('eventEnd'),applied:'',issued:'',spendEnd:g('spendEnd'),payout:g('payout'),keepUntil:g('keepUntil'),
+  url:safeUrl(d.url),sourceText:d.sourceText,shots,registered:iso(today),caveats:p.caveats,quiz:p.quiz,quizPassed:false};
+ st.events.unshift(e);sel=e.id;draft=null;view='board';filter='전체';dtab='주의사항';
+ await saveEvent(e);render();
+}
+
+/* ---------- issuers ---------- */
+function renderIssuers(){
+ $('#main').className='scrollmain';
+ $('#main').innerHTML=`<div class="head"><div><h1>카드사 재참여 일정</h1><div class="sub">마지막 이용일·탈회일 + 6개월 = 신규 이벤트 대상 예상일 (12개월 기준인 행사도 있음)</div></div></div>
+ <div style="margin-top:16px;overflow-x:auto"><table><thead><tr><th>카드사</th><th>마지막 이용</th><th>탈회일</th><th>대상 예상일</th><th>상태</th></tr></thead><tbody>
+ ${st.issuers.map((i,k)=>{const el=eligible(i),n=el?dd(el):null,ok=n==null||n<=0;
+  return `<tr><td><b>${esc(i.name)}</b></td><td><input type="date" data-k="${k}" data-fld="lastUse" value="${esc(i.lastUse)}" aria-label="${esc(i.name)} 마지막 이용일"></td><td><input type="date" data-k="${k}" data-fld="closed" value="${esc(i.closed)}" aria-label="${esc(i.name)} 탈회일"></td><td class="num">${el?md(el):'바로'}</td><td>${ok?'<span class="chip ok">참여 가능</span>':`<span class="chip">${ddTxt(n)}</span>`}</td></tr>`}).join('')}
+ </tbody></table></div>
+ <div class="note">이용 이력이 없으면 비워 둬. 날짜를 바꾸면 바로 다시 계산돼.</div>`;
+ const ok=st.issuers.filter(i=>{const e=eligible(i);return !e||dd(e)<=0});
+ $('#detail').innerHTML=`<h2>지금 참여 가능</h2><div class="sub">오늘 기준 ${ok.length}곳</div>
+ <div class="box">${ok.map(i=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><b>${esc(i.name)}</b></div>`).join('')||'<div class="sub">없음</div>'}</div>
+ <div class="note">예: 신한 2026년 2월 행사 "행사 직전 6개월 탈회 이력 있으면 제외". 정확한 기준은 이벤트 원문을 확인해.</div>`;
+}
+
+/* ---------- render + events ---------- */
+function render(){
+ document.querySelectorAll('.rail button[data-view]').forEach(b=>b.setAttribute('aria-current',b.dataset.view===view));
+ if(view==='board'){if(!sel&&st.events[0])sel=st.events[0].id;renderBoard();renderDetail();if(toast){const m=document.createElement('div');m.className='msg'+(toast.err?' err':'');m.textContent=toast.t;$('#main .head').after(m)}}
+ else if(view==='issuers')renderIssuers();else renderAdd();
+}
+const cur=()=>st.events.find(x=>x.id===sel);
+document.addEventListener('click',ev=>{
+ const t=ev.target.closest('button');if(!t)return;
+ if(t.dataset.view||t.dataset.go){view=t.dataset.view||t.dataset.go;render();return}
+ if(t.dataset.f&&view==='board'){filter=t.dataset.f;renderBoard();return}
+ if(t.dataset.id){sel=t.dataset.id;gateOpen=false;quiz=null;const e=cur();if(e&&!byStage(e))filter='전체';if(e&&!learned(e))dtab='주의사항';render();return}
+ if(t.dataset.dt){dtab=t.dataset.dt;quiz=null;renderDetail();return}
+ if(t.id==='redo'){draft=null;renderAdd();return}
+ const e=cur();if(!e)return;
+ if(t.id==='next'){
+  const need=GATE[e.stage+1]||[];
+  if(!learned(e)&&e.stage<=3){dtab='주의사항';flash('먼저 주의사항을 숙지해야 넘어갈 수 있어',true);return}
+  if((e.caveats||[]).some(c=>need.includes(c.stage))){(e.caveats||[]).forEach(c=>c.gateOk=false);gateOpen=true;renderDetail();return}
+  e.stage++;saveEvent(e);render();return}
+ if(t.id==='gonext'){e.stage++;gateOpen=false;(e.caveats||[]).forEach(c=>delete c.gateOk);saveEvent(e);render();return}
+ if(t.id==='gatex'){gateOpen=false;renderDetail();return}
+ if(t.id==='prev'&&e.stage>0){e.stage--;gateOpen=false;saveEvent(e);render();return}
+ if(t.id==='del'){if(e._confirm)removeEvent(e);else{e._confirm=1;renderDetail()}return}
+ if(t.id==='qstart'){quiz={id:e.id,i:0,right:0,pick:null};renderDetail();return}
+ if(t.dataset.opt!=null&&quiz){quiz.pick=+t.dataset.opt;if(quiz.pick===e.quiz[quiz.i].answer)quiz.right++;renderDetail();return}
+ if(t.id==='qnext'&&quiz){quiz.i++;quiz.pick=null;if(quiz.i>=e.quiz.length&&quiz.right===e.quiz.length){e.quizPassed=true;e.ackAt=iso(today);saveEvent(e)}renderDetail();return}
+ if(t.id==='reparse'&&sample&&!busy){busy=true;renderDetail();sample.json(PROMPT(e.sourceText,false),{modelTier:'default',cache:false}).then(p=>{const n=normParsed(p);e.caveats=n.caveats;e.quiz=n.quiz;e.quizPassed=false;busy=false;saveEvent(e);render()}).catch(err=>{busy=false;flash('다시 분석 실패 ('+(err?.code||'오류')+')',true)});return}
+});
+document.addEventListener('change',ev=>{
+ const i=ev.target,e=cur();
+ if(i.dataset.k!=null){st.issuers[+i.dataset.k][i.dataset.fld]=i.value;saveIssuers();renderIssuers();return}
+ if(i.dataset.ack&&e){const c=e.caveats.find(c=>c.cid===i.dataset.ack);if(c){c.ack=i.checked;saveEvent(e);renderBoard()}return}
+ if(i.dataset.gate&&e){const c=e.caveats.find(c=>c.cid===i.dataset.gate);if(c){c.gateOk=i.checked;const b=$('#gonext');const need=GATE[e.stage+1]||[];if(b)b.disabled=!e.caveats.filter(c=>need.includes(c.stage)).every(c=>c.gateOk)}return}
+});
+document.addEventListener('submit',ev=>{
+ ev.preventDefault();const e=cur();
+ if(ev.target.id==='spendf'&&e){const v=+$('#spend').value;if(!v)return;e.spent=Math.max(0,(+e.spent||0)+v);if(e.spent>=e.target&&e.stage===3)e.stage=4;saveEvent(e);render()}
+ if(ev.target.id==='srcf'&&!busy)analyze();
+ if(ev.target.id==='revf')saveDraft();
+});
+render();
+
+/* ---------- light up capabilities ---------- */
+(async()=>{
+ const [d,a,s]=await Promise.all([use('db'),use('assets'),use('sample')]);
+ assets=a;sample=s;
+ if(s){try{const l=await s.limits();imgOK=l?.images||false}catch(e){}}
+ if(!d){loaded=true;setSync('이 기기에만 저장');render();return}
+ db=d;setSync('동기화 중');
+ const timer=setTimeout(()=>{if(!loaded){loaded=true;setSync('연결 지연');render()}},10000);
+ db.collection('events').onSnapshot(snap=>{
+  clearTimeout(timer);loaded=true;setSync('동기화됨');
+  const prev=new Map(st.events.map(e=>[e.id,e]));
+  st.events=snap.docs.map(x=>{const v={id:x.id,...x.data()};const o=prev.get(x.id);if(o?.caveats&&v.caveats)v.caveats.forEach(c=>{const oc=o.caveats.find(q=>q.cid===c.cid);if(oc&&'gateOk' in oc)c.gateOk=oc.gateOk});return v})
+   .sort((x,y)=>(x.stage>=6)-(y.stage>=6)||String(y.registered||'').localeCompare(String(x.registered||'')));
+  if(sel&&!st.events.some(e=>e.id===sel))sel=null;
+  if(view==='board')render();
+ },err=>{clearTimeout(timer);loaded=true;setSync('불러오기 실패');flash('데이터를 불러오지 못했어 ('+(err.code||'오류')+')',true)});
+ db.doc('meta/issuers').onSnapshot(s=>{const l=s.data()?.list;if(Array.isArray(l))st.issuers=l;if(view==='issuers'&&!document.activeElement?.matches('input'))renderIssuers()},()=>{});
+})();
+}
+</script>

@@ -1,0 +1,25 @@
+# Anthropic SDK는 Jackson 리플렉션을 쓰므로 통째로 보존
+-keep class com.anthropic.** { *; }
+-keep class com.fasterxml.jackson.** { *; }
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations
+-keep class kotlin.Metadata { *; }
+-keep class kotlin.reflect.** { *; }
+-dontwarn com.fasterxml.jackson.**
+-dontwarn com.anthropic.**
+-dontwarn org.slf4j.**
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn java.beans.**
+-dontwarn org.w3c.dom.bootstrap.**
+-dontwarn javax.annotation.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+# 앱 데이터 모델 (kotlinx.serialization)
+-keep class com.ssalmuk.card.model.** { *; }
+-keep class com.ssalmuk.card.domain.ParsedEvent { *; }
+-dontwarn com.google.auto.value.**
+-dontwarn java.lang.reflect.AnnotatedType
+-dontwarn java.lang.reflect.AnnotatedParameterizedType
+-dontwarn io.opentelemetry.**
+-dontwarn com.github.victools.**
